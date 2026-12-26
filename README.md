@@ -1,3 +1,39 @@
+**English** &nbsp; / &nbsp; [Español](README.es.md)
+
+<h1 align="center">Policy-based IPsec with IKEv1</h1>
+
+<p align="center"><a href="https://youtu.be/XTnlDhsIsxg">Watch the lab</a> &nbsp; · &nbsp; <a href="docs/Documentacion%20Tecnica%20Profesional.pdf">Technical report (ES)</a> &nbsp; · &nbsp; <a href="./scripts/">Configuration files</a></p>
+
+Which traffic matches the crypto map? Trace the two LANs from the selector ACLs to the IPsec counters and compare the return path.
+
+> **Legacy lab.** IKEv1 is deprecated. This setup is kept for comparison and maintenance of older installations. [RFC 9395](https://www.rfc-editor.org/rfc/rfc9395.html)
+
+![Original topology · Policy-based IPsec with IKEv1](images/01_Topologia_GNS3.png)
+
+## Read the evidence
+
+| Sequence | Capture | Source |
+|---|---|---|
+| 1 | [Peer state](images/09_R1_show_crypto_isakmp_sa.png) | Image 09 |
+| 2 | [Protected traffic](images/11_R1_show_crypto_ipsec_sa.png) | Image 11 |
+| 3 | [Selector matches](images/15_R2_show_access_lists.png) | Image 15 |
+| 4 | [LAN A to B](images/17_PCA_ping_PCB.png) | Image 17 |
+| 5 | [LAN B to A](images/18_PCB_ping_PCA.png) | Image 18 |
+
+A negotiated peer can sit idle. Check the source and destination subnets of the test packet before changing the proposal.
+
+[All captures](./images/) · [Verification sheet](docs/check.md)
+
+The screenshots come from the original lab. Reproduce only inside an isolated network with your own addresses and credentials.
+
+---
+
+[MIT](LICENSE) for original contributions by Michael Robles. Third-party code, brands and assets retain their own terms.
+
+<a id="original"></a>
+<details>
+<summary>Original documentation / Documento original</summary>
+
 # VPN IPSec IKEv1 Site-to-Site Policy-Based
 
 ![Platform](https://img.shields.io/badge/Platform-Cisco%20IOS-blue)
@@ -752,3 +788,6 @@ docs/Documentacion Tecnica Profesional.pdf
 La VPN IPSec IKEv1 Site-to-Site basada en políticas fue configurada correctamente. R1 y R2 funcionaron como peers VPN, el ISP actuó como red intermedia y las redes `192.168.45.0/24` y `192.168.84.0/24` lograron comunicarse de forma segura.
 
 Las evidencias muestran que IKEv1 alcanzó el estado `QM_IDLE ACTIVE` y que IPSec registró tráfico cifrado y descifrado. Esto confirma que la comunicación entre PC-A y PC-B fue protegida correctamente mediante IPSec.
+
+
+</details>
