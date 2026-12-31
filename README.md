@@ -4,7 +4,7 @@
 
 [Video](https://youtu.be/XTnlDhsIsxg) · [Technical report (PDF)](docs/technical-report.en.pdf) · [Device configurations](scripts/)
 
-> The screenshots come from the original lab. Identifying details have been masked in this edition.The configuration files use placeholders for private fields. Use them as references.
+> The screenshots come from the original lab. Identifying details have been masked in this edition. The configuration files use placeholders for private fields. Use them as references.
 
 In GNS3, R1 and R2 use ACL `110` to select packets between `192.168.45.0/24` and `192.168.84.0/24`. The crypto map on each WAN interface applies IPsec to those packets. The ISP forwards traffic between peers.
 
