@@ -4,6 +4,8 @@
 
 [Video](https://youtu.be/XTnlDhsIsxg) · [Informe técnico (PDF)](docs/Documentacion%20Tecnica%20Profesional.pdf) · [Configuraciones](scripts/)
 
+> Las capturas corresponden a la prueba original. En esta edición se han ocultado los datos de identificación. Los archivos de configuración contienen marcadores en los campos privados. Úsalos como referencia.
+
 En GNS3, R1 y R2 usan la ACL `110` para seleccionar los paquetes entre `192.168.45.0/24` y `192.168.84.0/24`. El mapa criptográfico de cada interfaz WAN aplica IPsec a esos paquetes. El ISP transporta el tráfico entre los dos extremos.
 
 ## Topología de GNS3
@@ -14,15 +16,17 @@ PC-A --- SW1 --- R1 --- ISP --- R2 --- SW2 --- PC-B
 
 ![Topología general](images/01_Topologia_GNS3.png)
 
+Sigue los dos segmentos de acceso de abajo hacia arriba. SW1 y SW2 conectan cada PC con su puerta de enlace. Al comparar la ACL `110` con el mapa, busca las subredes de las LAN en la ACL y la WAN del router opuesto en `set peer`.
+
 ## Conceptos utilizados
 
 ### VPN
 
-Una VPN, o red privada virtual, permite crear una comunicación segura sobre una red que no necesariamente es segura, como Internet. Su función principal es proteger el tráfico mediante cifrado, autenticación e integridad.
+Una red privada virtual (VPN) permite comunicar sedes a través de una red intermedia. En este laboratorio, los dos routers se encargan de proteger el tráfico que cruza el ISP.
 
 ### VPN Site-to-Site
 
-Una VPN Site-to-Site conecta dos redes completas entre sí. En este laboratorio no se conecta un cliente individual, sino dos LANs completas:
+Aquí la VPN de sitio a sitio enlaza dos redes completas.
 
 - La LAN A detrás de R1.
 - La LAN B detrás de R2.
@@ -31,7 +35,7 @@ Esto simula el caso de dos sucursales que necesitan comunicarse de forma segura.
 
 ### IPSec
 
-IPSec es el conjunto de protocolos encargado de proteger el tráfico IP. En este laboratorio, IPSec cifra el tráfico que viaja entre PC-A y PC-B.
+R1 y R2 son los extremos de IPsec. Los equipos finales envían sus paquetes a la puerta de enlace de su propia LAN.
 
 IPSec permite:
 
@@ -42,7 +46,7 @@ IPSec permite:
 
 ### IKEv1
 
-IKEv1 es el protocolo encargado de negociar los parámetros de seguridad antes de que IPSec proteja el tráfico real.
+IKEv1 negocia los parámetros de seguridad entre los dos routers antes de que IPsec proteja los paquetes de las LAN.
 
 En este laboratorio, R1 y R2 negocian:
 
@@ -52,7 +56,7 @@ En este laboratorio, R1 y R2 negocian:
 - Grupo Diffie-Hellman 14.
 - Tiempo de vida de la negociación.
 
-Cuando la VPN está correctamente levantada, el estado aparece como:
+En las capturas de `show crypto isakmp sa`, las columnas `state` y `status` resumen el estado de la asociación IKEv1. El tráfico de usuario se comprueba por separado.
 
 ```text
 QM_IDLE ACTIVE
@@ -98,7 +102,7 @@ Aunque la VPN se configura en los routers, los switches organizan cada red local
 | SW1 | 10 | LAN_A | Segmento de PC-A y R1 |
 | SW2 | 20 | LAN_B | Segmento de PC-B y R2 |
 
-La función de estas VLANs es mantener cada LAN organizada en su propio segmento de capa 2.
+La pertenencia a la VLAN se comprueba en el switch de cada sede. El ISP conecta las WAN de los routers.
 
 ## Parámetros de la VPN
 
@@ -121,19 +125,19 @@ La función de estas VLANs es mantener cada LAN organizada en su propio segmento
 
 ## Configuración
 
-Esta sección explica cómo se configuró el laboratorio y qué función cumple cada bloque de comandos.
+Los bloques y las capturas del editor muestran la configuración prevista. Las salidas de consola de las pruebas permiten comprobar qué quedó activo. `<LAB_KEY>` sustituye la clave en los ejemplos. Mantén los valores reales fuera de las capturas y de los registros que compartas.
 
 ### Configuración básica de R1 y R2
 
-En ambos routers se configuró el nombre del dispositivo y se desactivó la búsqueda DNS automática:
+El archivo de R1 usa el nombre que aparece en su consola. Ambos archivos de configuración incluyen `no ip domain-lookup`.
 
 ```cisco
-hostname R1-IKEv1-Policy-Based
+hostname R1-IKEV1-POLICY
 no ip domain-lookup
 ```
 
 El comando `hostname` identifica el equipo dentro del laboratorio.
-El comando `no ip domain-lookup` evita que el router intente resolver como dominio cualquier comando escrito incorrectamente.
+`no ip domain-lookup` desactiva las consultas DNS automáticas. En la captura de error de R2 todavía aparecen intentos de resolución. El archivo de configuración y esa captura reflejan momentos distintos del trabajo.
 
 ### Configuración de interfaces WAN y LAN
 
@@ -185,7 +189,7 @@ En R2 se configuró una ruta por defecto hacia el ISP:
 ip route 0.0.0.0 0.0.0.0 20.25.8.49
 ```
 
-Estas rutas permiten que R1 y R2 puedan comunicarse a través del router ISP. Sin estas rutas, los peers no podrían llegar a la IP WAN remota.
+Las rutas predeterminadas dirigen el tráfico de cada WAN al ISP. En la salida hacia el otro extremo, el mapa selecciona los paquetes de las LAN que coinciden con la ACL.
 
 #### Configurar la WAN, la LAN y la ruta predeterminada de R1
 
@@ -216,7 +220,7 @@ Este bloque define los parámetros de negociación inicial de la VPN:
 
 #### Hacer coincidir la política IKE en ambos routers
 
-La política `10` usa AES-256, SHA, autenticación con clave compartida, grupo `14` y una duración de `86400` segundos. Son los valores del entorno grabado.
+El bloque de la política `10` usa AES-256, SHA, autenticación con clave compartida, grupo `14` y una duración de `86400` segundos. Compara estos valores en ambos archivos. La figura muestra la plantilla, no el estado de una negociación.
 
 ![Hacer coincidir la política IKE en ambos routers](images/steps/match-the-ike-policy-on-both-routers.png)
 
@@ -304,7 +308,7 @@ interface GigabitEthernet0/0
  crypto map MAP-IKEV1
 ```
 
-Esta parte es obligatoria. Si el crypto map no se aplica a la interfaz WAN, la VPN no se activa aunque la configuración crypto exista.
+La sección `interface GigabitEthernet0/0` vincula el mapa a la WAN. Para verificar la asociación, compara el nombre del mapa y de la interfaz en la salida de `show crypto ipsec sa`.
 
 #### Asociar la ACL 110 con MAP-IKEV1
 
@@ -459,14 +463,14 @@ Estas PCs se utilizan para validar la comunicación entre ambas LANs.
 
 ## Funcionamiento técnico
 
-El funcionamiento general de la VPN es el siguiente:
+Este recorrido describe el diseño para una sesión iniciada por PC-A. Las capturas posteriores permiten contrastar la selección, el procesamiento IPsec y la entrega.
 
 1. PC-A intenta comunicarse con PC-B.
 2. El tráfico llega a R1.
 3. R1 revisa si el tráfico coincide con la ACL 110.
 4. Como el tráfico va desde la LAN A hacia la LAN B, coincide con la política.
-5. El crypto map activa la negociación IKEv1 con R2.
-6. R1 y R2 negocian los parámetros de seguridad.
+5. Si faltan asociaciones de seguridad, R1 inicia la negociación IKEv1 con R2.
+6. Los routers usan las asociaciones negociadas para proteger el tráfico seleccionado.
 7. IPSec cifra el tráfico.
 8. El tráfico viaja cifrado a través del ISP.
 9. R2 recibe el tráfico, lo descifra y lo entrega a PC-B.
@@ -484,55 +488,55 @@ Desde PC-A, `ping 192.168.84.10` agota el tiempo de espera en `icmp_seq=1`. Las 
 
 ![R1 show ip interface brief](images/02_R1_show_ip_interface_brief.png)
 
-Se confirma que R1 tiene activas la interfaz WAN `20.25.8.46/30` y la interfaz LAN `192.168.45.1/24`.
+En R1, `Gi0/0` muestra `20.25.8.46` y `Gi0/1` muestra `192.168.45.1`. Las dos filas indican `up/up`. Las máscaras figuran en la configuración.
 
 ### Interfaces de R2
 
 ![R2 show ip interface brief](images/03_R2_show_ip_interface_brief.png)
 
-Se confirma que R2 tiene activas la interfaz WAN `20.25.8.50/30` y la interfaz LAN `192.168.84.1/24`.
+En R2, la WAN `20.25.8.50` y la puerta de enlace de PC-B `192.168.84.1` figuran como `up/up`. Usa la primera para cotejar el par de R1.
 
 ### Interfaces del ISP
 
 ![ISP show ip interface brief](images/04_ISP_show_ip_interface_brief.png)
 
-Se confirma que el ISP tiene conectividad hacia R1 y hacia R2.
+El ISP muestra `20.25.8.45` y `20.25.8.49` en `up/up`. Son los siguientes saltos configurados en R1 y R2. Esta salida solo muestra el estado local de las interfaces.
 
 ### VLAN en SW2
 
 ![SW2 show vlan brief](images/05_SW2_show_vlan_brief.png)
 
-Se observa la VLAN 20, utilizada para la LAN B.
+En SW2, `LAN_B` aparece activa en la VLAN `20` con `Gi0/0` y `Gi0/1`. Son los puertos de R2 y PC-B.
 
 ### VLAN en SW1
 
 ![SW1 show vlan brief](images/06_SW1_show_vlan_brief.png)
 
-Se observa la VLAN 10, utilizada para la LAN A.
+En SW1, `Gi0/0` y `Gi0/1` pertenecen a `LAN_A`, VLAN `10`. Si un equipo no llega a su puerta de enlace, comprueba primero la pertenencia de ambos puertos a la misma VLAN local.
 
 ### Configuración crypto en R1
 
 ![R1 running config crypto](images/r1-crypto-policy.png)
 
-Se observa la política IKEv1, la clave precompartida, el transform-set y el crypto map de R1.
+En la salida de R1, `MAP-IKEV1` relaciona `set peer 20.25.8.50`, `TS-IKEV1` y `match address 110`. La clave aparece sustituida por `<LAB_KEY>`.
 
 ### Configuración crypto en R2
 
 ![R2 running config crypto](images/r2-crypto-policy.png)
 
-Se observa la configuración equivalente de R2, apuntando hacia R1 como peer remoto.
+R2 mantiene el conjunto de transformaciones y el número de ACL, pero apunta a `20.25.8.46`. La salida filtrada muestra el mapa. La consulta IPsec permite comprobar su interfaz.
 
 ### Estado IKEv1 en R1
 
 ![R1 show crypto isakmp sa](images/09_R1_show_crypto_isakmp_sa.png)
 
-El estado `QM_IDLE ACTIVE` confirma que la negociación IKEv1 se completó correctamente.
+En la fila IPv4 de R1 se leen `QM_IDLE` en `state` y `ACTIVE` en `status` para las dos WAN.
 
 ### Estado IKEv1 en R2
 
 ![R2 show crypto isakmp sa](images/10_R2_show_crypto_isakmp_sa.png)
 
-R2 también muestra `QM_IDLE ACTIVE`, confirmando que ambos peers tienen la VPN levantada.
+R2 muestra la misma pareja de direcciones y `QM_IDLE` / `ACTIVE`. Para comprobar que pasó tráfico de las LAN, contrasta los selectores y contadores IPsec que siguen.
 
 #### Corregir una entrada desconocida en R2
 
@@ -544,43 +548,45 @@ IOS trata de resolver `enm` y luego `ACTIVE` como nombres de equipo. Usa `en` pa
 
 ![R1 show crypto ipsec sa](images/11_R1_show_crypto_ipsec_sa.png)
 
-Los contadores de IPSec muestran paquetes encapsulados, cifrados, desencapsulados y descifrados.
+En `GigabitEthernet0/0`, `local ident` corresponde a LAN A y `remote ident` a LAN B. R1 registra `7` paquetes en cada contador de encapsulación, cifrado, desencapsulación y descifrado. Los errores de envío y recepción están a cero.
 
 ### IPSec en R2
 
 ![R2 show crypto ipsec sa](images/12_R2_show_crypto_ipsec_sa.png)
 
-R2 también muestra tráfico protegido por IPSec.
+R2 invierte las dos redes y registra `7` en los mismos cuatro contadores. En estas dos capturas, el SPI de salida de cada router coincide con el SPI de entrada del otro. Así se puede emparejar cada sentido sin sumar las cifras de ambos equipos.
 
 #### Comparar los contadores de ambos sentidos
 
-R2 muestra `23` encapsulaciones y `23` desencapsulaciones en `show crypto ipsec sa`. El selector local es `192.168.84.0` y el remoto es `192.168.45.0`.
+Otra consulta en R2 muestra `23` encapsulaciones y `23` desencapsulaciones para las mismas redes. El SPI de salida cambia respecto de la vista anterior. Las lecturas no permiten calcular un incremento de la misma asociación.
 
 ![Comparar los contadores de ambos sentidos](images/steps/compare-packet-counters-in-both-directions.png)
 
 #### Distinguir el error de consola del estado del túnel
 
-La `A` que se introdujo después de la salida paginada provoca `Bad IP address or host name`. IOS vuelve al indicador de R2. Los contadores anteriores corresponden a la consulta IPsec que sí se completó.
+La `A` escrita en el indicador de R2 provoca `Bad IP address or host name`. IOS vuelve al indicador. Los contadores de la figura anterior pertenecen a la consulta IPsec.
 
 ![Distinguir el error de consola del estado del túnel](images/steps/separate-a-prompt-error-from-the-tunnel-state.png)
+
+Las figuras 14 y 15 del informe original vuelven a mostrar `QM_IDLE` en R1 y R2. Son dos lecturas adicionales de IKE y no aportan un nuevo recuento de paquetes IPsec.
 
 ### ACL en R2
 
 ![R2 show access lists](images/15_R2_show_access_lists.png)
 
-La ACL 110 en R2 define el tráfico interesante desde la LAN B hacia la LAN A.
+La ACL `110` de R2 selecciona LAN B hacia LAN A y marca `7 matches`. Una coincidencia acredita selección de tráfico. Para comprobar el cifrado hay que consultar los contadores IPsec.
 
 ### ACL en R1
 
 ![R1 show access lists](images/16_R1_show_access_lists.png)
 
-La ACL 110 en R1 define el tráfico interesante desde la LAN A hacia la LAN B.
+En R1, `permit ip` invierte el orden de las redes y selecciona LAN A hacia LAN B.
 
-La primera captura de R1 registra `9 matches`. La siguiente consulta muestra el mismo selector después de generar más tráfico.
+La primera captura de R1 registra `9 matches`. Compara la misma entrada en la consulta siguiente.
 
 #### Consultar las coincidencias de la ACL en R1
 
-`show access-lists` muestra `27 matches` en la ACL `110` para el tráfico de la LAN A a la LAN B. Esta lectura se tomó después de consultar los contadores IPsec de R2.
+`show access-lists` muestra `27 matches` en la ACL `110`. Esta lectura y los contadores IPsec de R2 proceden de consultas distintas. Las coincidencias no equivalen al número de respuestas de un ping.
 
 ![Consultar las coincidencias de la ACL en R1](images/steps/check-selector-hits-on-r1.png)
 
@@ -588,15 +594,17 @@ La primera captura de R1 registra `9 matches`. La siguiente consulta muestra el 
 
 ![Ping PC-A a PC-B](images/17_PCA_ping_PCB.png)
 
-Esta prueba demuestra conectividad desde la LAN A hacia la LAN B.
+En esta serie, PC-A recibe las cinco respuestas de PC-B con `ttl=62`, incluida `icmp_seq=1`, que había agotado el tiempo de espera en la [primera prueba](#leer-el-primer-ping-antes-de-repetirlo).
 
 ### Ping desde PC-B hacia PC-A
 
 ![Ping PC-B a PC-A](images/18_PCB_ping_PCA.png)
 
-Esta prueba confirma la conectividad en sentido contrario.
+PC-B inicia su propia prueba hacia PC-A. Las secuencias 1 a 5 reciben respuesta con `ttl=62`. Esta captura acredita que el otro equipo también pudo iniciar la comunicación.
 
 ## Comandos de verificación
+
+Estas consultas sirven de referencia para repetir la revisión. Las capturas documentan las salidas disponibles. Antes de compartir una configuración, oculta las claves.
 
 En routers:
 
@@ -609,7 +617,7 @@ show crypto ipsec sa
 show access-lists
 ```
 
-En PCs:
+En PC-A usa el destino de LAN B. En PC-B usa el de LAN A.
 
 ```bash
 show ip
@@ -620,6 +628,12 @@ ping 192.168.45.10
 ## Resultado
 
 R1 y R2 llegaron a `QM_IDLE` con estado `ACTIVE`. Ambos extremos contabilizaron paquetes cifrados y descifrados. PC-A y PC-B respondieron en los dos sentidos.
+
+### Si IKE está activo y el ping falla
+
+1. Compara la [ACL de R1](#acl-en-r1) con la de R2 antes y después de una prueba entre las dos LAN. Si no aparecen nuevas coincidencias en el origen, revisa la subred de origen y la asociación de `MAP-IKEV1` con la WAN.
+2. Si la ACL registra tráfico, compara el incremento de `#pkts encaps` en el [emisor](#ipsec-en-r1) con el de `#pkts decaps` en el [receptor](#ipsec-en-r2) para la misma asociación y el mismo intervalo. Invierte los papeles para el retorno.
+3. Si el receptor desencapsula sin que vuelva una respuesta, comprueba su VLAN de acceso y la puerta de enlace del destino.
 
 ---
 
