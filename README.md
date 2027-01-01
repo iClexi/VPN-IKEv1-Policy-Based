@@ -1,12 +1,54 @@
 <p align="right"><a href="README.es.md">Español</a></p>
 
-<h1 align="center">Policy-based IPsec with IKEv1</h1>
+<h1 align="center">Policy-based site-to-site IPsec VPN with IKEv1</h1>
 
 [Video](https://youtu.be/XTnlDhsIsxg) · [Technical report (PDF)](docs/technical-report.en.pdf) · [Device configurations](scripts/)
 
 > The screenshots come from the original lab. Identifying details have been masked in this edition. The configuration files use placeholders for private fields. Use them as references.
 
 In GNS3, R1 and R2 use ACL `110` to select packets between `192.168.45.0/24` and `192.168.84.0/24`. The crypto map on each WAN interface applies IPsec to those packets. The ISP forwards traffic between peers.
+
+## Contents
+
+1. [Overview](#overview)
+2. [Lab objective](#lab-objective)
+3. [GNS3 topology](#gns3-topology)
+4. [Repository structure](#repository-structure)
+5. [Concepts used](#concepts-used)
+6. [IP addressing](#ip-addressing)
+7. [VLANs](#vlans)
+8. [VPN Parameters](#vpn-parameters)
+9. [Configuration](#configuration)
+10. [Device configuration files](#device-configuration-files)
+11. [Packet flow](#packet-flow)
+12. [Connectivity tests](#connectivity-tests)
+13. [Verification commands](#verification-commands)
+14. [Expected result](#expected-result)
+15. [Result](#result)
+
+## Overview
+
+This repository contains the scripts, evidence, documentation and demonstration video for a **policy-based IKEv1 site-to-site IPsec VPN**.
+
+The goal is to connect two LANs. LAN A sits behind R1 and LAN B behind R2.
+
+```text
+LAN A: 192.168.45.0/24
+LAN B: 192.168.84.0/24
+```
+
+## Lab objective
+
+The aim of this lab is to configure and demonstrate a policy-based IKEv1 site-to-site IPsec VPN.
+
+- A topology with two VPN peers.
+- An ISP router providing transit.
+- One LAN at each site.
+- IPsec configured with IKEv1.
+- A traffic selection ACL.
+- A crypto map applied to the WAN interface.
+- Connectivity tests between PC-A and PC-B.
+- IKEv1 and IPsec verification using show commands.
 
 ## GNS3 topology
 
@@ -17,6 +59,24 @@ PC-A --- SW1 --- R1 --- ISP --- R2 --- SW2 --- PC-B
 ![General topology](images/01_Topologia_GNS3.png)
 
 Follow each access segment from the bottom up. SW1 and SW2 connect each PC to its gateway. When comparing ACL `110` with the map, look for the LAN subnets in the ACL and the opposite router’s WAN address in `set peer`.
+
+## Repository structure
+
+| Folder | Lab material |
+| --- | --- |
+| [`scripts/`](scripts/) | Site, LAN and ISP configurations. R1 and R2 contain the traffic selection rules. |
+| [`images/`](images/) | Topology and lab evidence. The guide includes 28 images alongside the steps they illustrate. |
+| `docs/` | Technical report linked at the top of the guide and a Spanish translation of the license. |
+
+### Files by device
+
+- **ISP** · [`ISP.cfg`](scripts/ISP.cfg)
+- **PC-A** · [`PC-A.cfg`](scripts/PC-A.cfg)
+- **PC-B** · [`PC-B.cfg`](scripts/PC-B.cfg)
+- **R1** · [`R1-IKEv1-Policy-Based.cfg`](scripts/R1-IKEv1-Policy-Based.cfg)
+- **R2** · [`R2-IKEv1-Policy-Based.cfg`](scripts/R2-IKEv1-Policy-Based.cfg)
+- **SW1** · [`SW1.cfg`](scripts/SW1.cfg)
+- **SW2** · [`SW2.cfg`](scripts/SW2.cfg)
 
 ## Concepts used
 
@@ -625,6 +685,33 @@ ping 192.168.84.10
 ping 192.168.45.10
 ```
 
+## Expected result
+
+To check IKEv1 negotiation, inspect the association state.
+
+```cisco
+show crypto isakmp sa
+```
+
+```text
+QM_IDLE ACTIVE
+```
+
+With traffic flowing between the LANs, check the counters for the IPsec association as well.
+
+```cisco
+show crypto ipsec sa
+```
+
+```text
+#pkts encaps
+#pkts encrypt
+#pkts decaps
+#pkts decrypt
+```
+
+Compare the counters at both ends before and after the same test. When PC-A sends a request and PC-B replies, the peer counters should show packets encrypted and decrypted.
+
 ## Result
 
 R1 and R2 reached `QM_IDLE` with status `ACTIVE`. Both IPsec peers counted encrypted and decrypted packets, and PC-A and PC-B returned replies in both directions.
@@ -637,4 +724,4 @@ R1 and R2 reached `QM_IDLE` with status `ACTIVE`. Both IPsec peers counted encry
 
 ---
 
-Michael Robles · [MIT License](LICENSE)
+iClexi · [MIT License](LICENSE)

@@ -1,12 +1,54 @@
 <p align="right"><a href="README.md">English</a></p>
 
-<h1 align="center">IPsec por políticas con IKEv1</h1>
+<h1 align="center">VPN IPsec de sitio a sitio basada en políticas con IKEv1</h1>
 
 [Video](https://youtu.be/XTnlDhsIsxg) · [Informe técnico (PDF)](docs/Documentacion%20Tecnica%20Profesional.pdf) · [Configuraciones](scripts/)
 
 > Las capturas corresponden a la prueba original. En esta edición se han ocultado los datos de identificación. Los archivos de configuración contienen marcadores en los campos privados. Úsalos como referencia.
 
 En GNS3, R1 y R2 usan la ACL `110` para seleccionar los paquetes entre `192.168.45.0/24` y `192.168.84.0/24`. El mapa criptográfico de cada interfaz WAN aplica IPsec a esos paquetes. El ISP transporta el tráfico entre los dos extremos.
+
+## Índice
+
+1. [Descripción general](#descripción-general)
+2. [Objetivo del laboratorio](#objetivo-del-laboratorio)
+3. [Topología de GNS3](#topología-de-gns3)
+4. [Estructura del repositorio](#estructura-del-repositorio)
+5. [Conceptos utilizados](#conceptos-utilizados)
+6. [Direccionamiento IP](#direccionamiento-ip)
+7. [VLANs utilizadas](#vlans-utilizadas)
+8. [Parámetros de la VPN](#parámetros-de-la-vpn)
+9. [Configuración](#configuración)
+10. [Explicación de los scripts](#explicación-de-los-scripts)
+11. [Funcionamiento técnico](#funcionamiento-técnico)
+12. [Pruebas de funcionamiento](#pruebas-de-funcionamiento)
+13. [Comandos de verificación](#comandos-de-verificación)
+14. [Resultado esperado](#resultado-esperado)
+15. [Resultado](#resultado)
+
+## Descripción general
+
+Este repositorio contiene los scripts, evidencias, documentación y video demostrativo de una **VPN IPSec IKEv1 Site-to-Site basada en políticas**.
+
+El objetivo principal es permitir que dos redes LAN diferentes puedan comunicarse de forma segura por medio de IPSec. En este caso, la LAN A se encuentra detrás de R1 y la LAN B se encuentra detrás de R2.
+
+```text
+LAN A: 192.168.45.0/24
+LAN B: 192.168.84.0/24
+```
+
+## Objetivo del laboratorio
+
+El objetivo de este laboratorio es configurar y demostrar el funcionamiento de una VPN IPSec IKEv1 Site-to-Site basada en políticas.
+
+- Una topología con dos routers peers.
+- Un router ISP como red intermedia.
+- Una LAN en cada extremo.
+- Configuración IPSec con IKEv1.
+- ACL de tráfico interesante.
+- Crypto map aplicado en la interfaz WAN.
+- Pruebas de conectividad entre PC-A y PC-B.
+- Verificación de IKEv1 e IPSec mediante comandos show.
 
 ## Topología de GNS3
 
@@ -17,6 +59,24 @@ PC-A --- SW1 --- R1 --- ISP --- R2 --- SW2 --- PC-B
 ![Topología general](images/01_Topologia_GNS3.png)
 
 Sigue los dos segmentos de acceso de abajo hacia arriba. SW1 y SW2 conectan cada PC con su puerta de enlace. Al comparar la ACL `110` con el mapa, busca las subredes de las LAN en la ACL y la WAN del router opuesto en `set peer`.
+
+## Estructura del repositorio
+
+| Carpeta | Contenido de la práctica |
+| --- | --- |
+| [`scripts/`](scripts/) | Archivos de los dos extremos, las LAN y el ISP. La selección del tráfico se configura en R1 y R2. |
+| [`images/`](images/) | Topología y evidencias de la práctica. La guía enlaza 28 imágenes junto a los pasos que ilustran. |
+| `docs/` | Informe técnico enlazado en la cabecera y traducción de la licencia. |
+
+### Archivos por equipo
+
+- **ISP** · [`ISP.cfg`](scripts/ISP.cfg)
+- **PC-A** · [`PC-A.cfg`](scripts/PC-A.cfg)
+- **PC-B** · [`PC-B.cfg`](scripts/PC-B.cfg)
+- **R1** · [`R1-IKEv1-Policy-Based.cfg`](scripts/R1-IKEv1-Policy-Based.cfg)
+- **R2** · [`R2-IKEv1-Policy-Based.cfg`](scripts/R2-IKEv1-Policy-Based.cfg)
+- **SW1** · [`SW1.cfg`](scripts/SW1.cfg)
+- **SW2** · [`SW2.cfg`](scripts/SW2.cfg)
 
 ## Conceptos utilizados
 
@@ -625,6 +685,33 @@ ping 192.168.84.10
 ping 192.168.45.10
 ```
 
+## Resultado esperado
+
+Para comprobar la negociación IKEv1, consulta el estado de la asociación.
+
+```cisco
+show crypto isakmp sa
+```
+
+```text
+QM_IDLE ACTIVE
+```
+
+Con tráfico entre las LAN, comprueba también los contadores de la asociación IPsec.
+
+```cisco
+show crypto ipsec sa
+```
+
+```text
+#pkts encaps
+#pkts encrypt
+#pkts decaps
+#pkts decrypt
+```
+
+Compara los contadores antes y después de la misma prueba en ambos extremos. Cuando PC-A envía una solicitud y PC-B responde, deben verse paquetes cifrados y descifrados para ese par.
+
 ## Resultado
 
 R1 y R2 llegaron a `QM_IDLE` con estado `ACTIVE`. Ambos extremos contabilizaron paquetes cifrados y descifrados. PC-A y PC-B respondieron en los dos sentidos.
@@ -637,4 +724,4 @@ R1 y R2 llegaron a `QM_IDLE` con estado `ACTIVE`. Ambos extremos contabilizaron 
 
 ---
 
-Michael Robles · [Licencia MIT](docs/LICENSE.es.md)
+iClexi · [Licencia MIT](docs/LICENSE.es.md)
